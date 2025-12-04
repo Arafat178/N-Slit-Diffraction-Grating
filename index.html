@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics Lab: N-Slit Diffraction</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600&display=swap');
+
+        :root {
+            --bg-dark: #020617; /* Slate 950 */
+            --panel-bg: #0f172a; /* Slate 900 */
+            --accent: #10b981; /* Emerald Green for Laser */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: #f8fafc;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #e2e8f0;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(255,255,255,0.2);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: #fff;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.1);
+            border-radius: 12px;
+        }
+        
+        canvas { display: block; width: 100%; }
+    </style>
+</head>
+<body class="p-4 md:p-6 max-w-[1600px] mx-auto min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center border-b border-slate-800 pb-4 gap-4">
+        <div>
+            <h1 class="text-2xl md:text-3xl font-bold text-emerald-400 flex items-center gap-3">
+                <span class="text-3xl">||||</span> N-Slit Diffraction Grating
+            </h1>
+            <p class="text-slate-400 text-sm mt-1">
+                The interplay of N-source Interference and Single-Slit Diffraction.
+            </p>
+        </div>
+        <div class="text-right hidden md:block">
+            <div class="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Intensity Equation</div>
+            <div class="mono text-emerald-300 text-sm">I(θ) = I₀ · [sinc(α)]² · [sin(Nβ)/sin(β)]²</div>
+            <div class="mono text-slate-500 text-xs">α = (π·a·sinθ)/λ &nbsp;|&nbsp; β = (π·d·sinθ)/λ</div>
+        </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-grow">
+        
+        <!-- CONTROLS -->
+        <aside class="lg:col-span-3 space-y-4">
+            <div class="glass-panel p-5 space-y-6 h-full">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-700 pb-2">
+                    Grating Parameters
+                </h2>
+
+                <!-- Number of Slits (N) -->
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <label class="text-sm font-medium text-white">Number of Slits (N)</label>
+                        <span id="lbl_N" class="mono text-xs text-emerald-400">2</span>
+                    </div>
+                    <input type="range" id="sl_N" min="2" max="20" step="1" value="2">
+                    <p class="text-[10px] text-slate-500 mt-1">Increase N to sharpen the principal maxima.</p>
+                </div>
+
+                <!-- Slit Width (a) -->
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <label class="text-sm font-medium text-slate-300">Slit Width (a)</label>
+                        <span id="lbl_a" class="mono text-xs text-emerald-400">20 μm</span>
+                    </div>
+                    <input type="range" id="sl_a" min="5" max="50" step="1" value="20">
+                    <p class="text-[10px] text-slate-500 mt-1">Controls the broad Diffraction Envelope.</p>
+                </div>
+
+                <!-- Slit Spacing (d) -->
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <label class="text-sm font-medium text-slate-300">Slit Spacing (d)</label>
+                        <span id="lbl_d" class="mono text-xs text-emerald-400">100 μm</span>
+                    </div>
+                    <input type="range" id="sl_d" min="30" max="200" step="1" value="100">
+                    <p class="text-[10px] text-slate-500 mt-1">Controls spacing of Interference peaks.</p>
+                </div>
+
+                <!-- Wavelength (lambda) -->
+                <div class="pt-2 border-t border-slate-800">
+                    <div class="flex justify-between mb-1">
+                        <label class="text-sm font-medium text-slate-300">Wavelength (λ)</label>
+                        <span id="lbl_lambda" class="mono text-xs text-emerald-400">532 nm</span>
+                    </div>
+                    <input type="range" id="sl_lambda" min="400" max="700" step="1" value="532">
+                    <div class="h-1 w-full mt-2 rounded bg-gradient-to-r from-violet-600 via-green-500 to-red-600 opacity-60"></div>
+                </div>
+
+                <!-- Screen Zoom/Distance -->
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <label class="text-sm font-medium text-slate-300">Sensor Zoom</label>
+                        <span id="lbl_zoom" class="mono text-xs text-emerald-400">1.0x</span>
+                    </div>
+                    <input type="range" id="sl_zoom" min="0.5" max="5.0" step="0.1" value="1.0">
+                    <p class="text-[10px] text-slate-500 mt-1">Zoom in to see secondary maxima.</p>
+                </div>
+
+                <!-- Info Box -->
+                <div class="bg-slate-900 border border-slate-700 p-3 rounded text-[10px] font-mono text-slate-400 space-y-1">
+                    <div class="flex justify-between">
+                        <span>Ratio (d/a):</span>
+                        <span id="val_ratio" class="text-white">--</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Missing Order:</span>
+                        <span id="val_missing" class="text-white">--</span>
+                    </div>
+                    <p class="pt-1 text-slate-600 italic">At the missing order, an interference peak coincides with a diffraction minimum.</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- VISUALIZATION -->
+        <section class="lg:col-span-9 flex flex-col gap-4">
+            
+            <!-- 1. Schematic View -->
+            <div class="glass-panel relative h-56 overflow-hidden flex flex-col">
+                <div class="absolute top-2 left-3 bg-slate-900/80 px-2 py-1 rounded border border-slate-700 z-10 backdrop-blur">
+                    <span class="text-[10px] font-bold text-slate-300 uppercase">Fig 1. Grating Schematic</span>
+                </div>
+                <canvas id="schematicCanvas" class="w-full h-full flex-grow cursor-crosshair"></canvas>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 h-72">
+                
+                <!-- 2. Screen View -->
+                <div class="glass-panel flex flex-col relative">
+                    <div class="p-2 border-b border-slate-700/50 bg-slate-800/30 flex justify-between items-center">
+                        <span class="text-[10px] font-bold text-slate-300 uppercase">Fig 2. Detector Screen</span>
+                    </div>
+                    <canvas id="screenCanvas" class="w-full h-full flex-grow"></canvas>
+                    <div class="absolute bottom-0 w-full h-5 border-t border-slate-700 flex justify-between px-2 text-[10px] mono text-slate-500 pointer-events-none">
+                        <span id="ruler_left">-20 cm</span>
+                        <span>0</span>
+                        <span id="ruler_right">+20 cm</span>
+                    </div>
+                </div>
+
+                <!-- 3. Graph View -->
+                <div class="glass-panel flex flex-col relative">
+                    <div class="p-2 border-b border-slate-700/50 bg-slate-800/30 flex justify-between items-center">
+                        <span class="text-[10px] font-bold text-slate-300 uppercase">Fig 3. Intensity Profile</span>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <span class="text-[10px] text-slate-400">Total</span>
+                            <span class="w-2 h-2 rounded-full border border-slate-500 border-dashed"></span>
+                            <span class="text-[10px] text-slate-400">Diffraction Envelope</span>
+                        </div>
+                    </div>
+                    <canvas id="graphCanvas" class="w-full h-full flex-grow"></canvas>
+                </div>
+            </div>
+
+        </section>
+    </div>
+
+    <script>
+        // --- Configuration ---
+        const BASE_SCREEN_WIDTH_MM = 200; // Base width of screen in mm
+
+        // --- State ---
+        const state = {
+            N: 2,
+            a: 20e-6,       // Slit width (m)
+            d: 100e-6,      // Slit spacing (m)
+            lambda: 532e-9, // Wavelength (m)
+            D: 1.0,         // Screen Distance (m) - Fixed base, simplified to Zoom
+            zoom: 1.0,      // Zoom factor
+            time: 0,
+            color: 'rgb(16, 185, 129)'
+        };
+
+        // --- UI Binding ---
+        const ui = {
+            inputs: {
+                N: document.getElementById('sl_N'),
+                a: document.getElementById('sl_a'),
+                d: document.getElementById('sl_d'),
+                lambda: document.getElementById('sl_lambda'),
+                zoom: document.getElementById('sl_zoom')
+            },
+            labels: {
+                N: document.getElementById('lbl_N'),
+                a: document.getElementById('lbl_a'),
+                d: document.getElementById('lbl_d'),
+                lambda: document.getElementById('lbl_lambda'),
+                zoom: document.getElementById('lbl_zoom'),
+                ratio: document.getElementById('val_ratio'),
+                missing: document.getElementById('val_missing'),
+                rLeft: document.getElementById('ruler_left'),
+                rRight: document.getElementById('ruler_right')
+            },
+            cvs: {
+                schematic: document.getElementById('schematicCanvas'),
+                screen: document.getElementById('screenCanvas'),
+                graph: document.getElementById('graphCanvas')
+            }
+        };
+
+        const ctx = {
+            sch: ui.cvs.schematic.getContext('2d'),
+            scr: ui.cvs.screen.getContext('2d'),
+            grp: ui.cvs.graph.getContext('2d')
+        };
+
+        // --- Physics Engine ---
+        function updatePhysics() {
+            // Read Inputs
+            state.N = parseInt(ui.inputs.N.value);
+            state.a = parseFloat(ui.inputs.a.value) * 1e-6; 
+            state.d = parseFloat(ui.inputs.d.value) * 1e-6;
+            
+            // Constraint: d must be > a (physically impossible otherwise)
+            if(state.d <= state.a) {
+                state.d = state.a + 1e-6;
+                // Update slider visual if needed, but let's just handle logic
+            }
+
+            state.lambda = parseFloat(ui.inputs.lambda.value) * 1e-9;
+            state.zoom = parseFloat(ui.inputs.zoom.value);
+
+            // Update Color
+            state.color = wavelengthToRGB(state.lambda * 1e9);
+
+            // Update Labels
+            ui.labels.N.innerText = state.N;
+            ui.labels.a.innerText = (state.a * 1e6).toFixed(0) + " μm";
+            ui.labels.a.style.color = state.color;
+            ui.labels.d.innerText = (state.d * 1e6).toFixed(0) + " μm";
+            ui.labels.lambda.innerText = (state.lambda * 1e9).toFixed(0) + " nm";
+            ui.labels.lambda.style.color = state.color;
+            ui.labels.zoom.innerText = state.zoom.toFixed(1) + "x";
+
+            // Ruler Update
+            const rangeMM = (BASE_SCREEN_WIDTH_MM / state.zoom) / 2;
+            ui.labels.rLeft.innerText = `-${rangeMM.toFixed(0)} mm`;
+            ui.labels.rRight.innerText = `+${rangeMM.toFixed(0)} mm`;
+
+            // Info Box
+            const ratio = state.d / state.a;
+            ui.labels.ratio.innerText = ratio.toFixed(1);
+            
+            // Missing Order = m where m = (d/a) * p. If d/a is integer, that order disappears.
+            if (Math.abs(ratio - Math.round(ratio)) < 0.1) {
+                ui.labels.missing.innerText = `Order ±${Math.round(ratio)}`;
+                ui.labels.missing.style.color = "#f43f5e";
+            } else {
+                ui.labels.missing.innerText = "None";
+                ui.labels.missing.style.color = "#fff";
+            }
+        }
+
+        function getIntensity(y) {
+            // y is position on screen in meters
+            // theta approx y/D
+            const sinTheta = y / Math.sqrt(y*y + state.D*state.D);
+            
+            // 1. Single Slit Diffraction Term (Envelope)
+            // alpha = (pi * a * sinTheta) / lambda
+            const alpha = (Math.PI * state.a * sinTheta) / state.lambda;
+            const diffTerm = (Math.abs(alpha) < 1e-9) ? 1 : (Math.sin(alpha) / alpha);
+            const I_diff = diffTerm * diffTerm;
+
+            // 2. N-Slit Interference Term
+            // beta = (pi * d * sinTheta) / lambda
+            // I_int = (sin(N*beta) / sin(beta))^2
+            const beta = (Math.PI * state.d * sinTheta) / state.lambda;
+            let I_int = 0;
+            if (Math.abs(beta) < 1e-9 || Math.abs(Math.sin(beta)) < 1e-9) {
+                // Limit as beta->0 (Central Max) or beta->m*pi (Principal Maxima) is N^2
+                I_int = state.N * state.N;
+            } else {
+                const num = Math.sin(state.N * beta);
+                const den = Math.sin(beta);
+                I_int = (num / den) * (num / den);
+            }
+
+            // Normalize: We divide by N^2 so the max intensity is 1.0 (relative)
+            // This represents the form factor I = I0 * ...
+            return I_diff * (I_int / (state.N * state.N));
+        }
+        
+        // Helper: Get envelope only
+        function getEnvelope(y) {
+            const sinTheta = y / Math.sqrt(y*y + state.D*state.D);
+            const alpha = (Math.PI * state.a * sinTheta) / state.lambda;
+            const diffTerm = (Math.abs(alpha) < 1e-9) ? 1 : (Math.sin(alpha) / alpha);
+            return diffTerm * diffTerm;
+        }
+
+        // --- Drawing: Schematic ---
+        function drawSchematic() {
+            const c = ctx.sch;
+            const w = ui.cvs.schematic.width;
+            const h = ui.cvs.schematic.height;
+            const cy = h/2;
+            const slitX = w * 0.4;
+            
+            c.clearRect(0, 0, w, h);
+
+            // 1. Draw Optical Axis
+            c.strokeStyle = "#334155";
+            c.setLineDash([5, 5]);
+            c.beginPath(); c.moveTo(0, cy); c.lineTo(w, cy); c.stroke();
+            c.setLineDash([]);
+
+            // 2. Incoming Waves
+            c.strokeStyle = state.color;
+            c.lineWidth = 2;
+            const phase = state.time * 0.05;
+            c.globalAlpha = 0.4;
+            for(let x = 0; x < slitX; x+=25) {
+                const wx = (x + state.time) % 50; // simple movement
+                const drawX = (x + phase*40) % slitX;
+                c.beginPath(); 
+                c.moveTo(drawX, cy - 80); 
+                c.lineTo(drawX, cy + 80); 
+                c.stroke();
+            }
+
+            // 3. Draw The Grating (N Slits)
+            c.globalAlpha = 1.0;
+            c.strokeStyle = "#94a3b8"; // Slate 400
+            c.lineWidth = 3;
+            
+            // We need to draw N gaps centered at cy
+            // Visual scale: map 'd' to pixels. 
+            // If d is small, visual d must be readable.
+            const visualD = 15 + (state.d / 200e-6) * 20; 
+            const visualA = 4; // Constant visual gap width for clarity
+            const totalHeight = (state.N - 1) * visualD + visualA + 40; // Total barrier height
+            const startY = cy - ((state.N - 1) * visualD) / 2;
+
+            // Draw Top Solid Block
+            c.beginPath();
+            c.moveTo(slitX, 0);
+            c.lineTo(slitX, startY - visualA/2 - 10);
+            c.stroke();
+
+            // Draw Slits and Barriers between them
+            for(let i=0; i<state.N; i++) {
+                const slitCenterY = startY + i * visualD;
+                // The gap is at slitCenterY.
+                // Draw barrier BELOW this gap (unless it's the last one)
+                
+                // Draw gap glow
+                c.fillStyle = state.color;
+                c.globalAlpha = 0.8;
+                c.fillRect(slitX - 2, slitCenterY - visualA/2, 4, visualA);
+                c.globalAlpha = 1.0;
+
+                // Draw barrier to next slit
+                if(i < state.N - 1) {
+                    const nextSlitY = startY + (i+1) * visualD;
+                    c.beginPath();
+                    c.moveTo(slitX, slitCenterY + visualA/2);
+                    c.lineTo(slitX, nextSlitY - visualA/2);
+                    c.stroke();
+                }
+            }
+
+            // Draw Bottom Solid Block
+            const lastSlitY = startY + (state.N - 1) * visualD;
+            c.beginPath();
+            c.moveTo(slitX, lastSlitY + visualA/2);
+            c.lineTo(slitX, h);
+            c.stroke();
+            
+            // 4. Outgoing Rays (Stylized)
+            // Just draw fan lines from center to show diffraction
+            c.strokeStyle = state.color;
+            c.lineWidth = 1;
+            c.globalAlpha = 0.2;
+            c.beginPath();
+            c.moveTo(slitX, cy);
+            c.lineTo(w, cy - 60);
+            c.moveTo(slitX, cy);
+            c.lineTo(w, cy + 60);
+            c.stroke();
+        }
+
+        // --- Drawing: Screen ---
+        function drawScreen() {
+            const c = ctx.scr;
+            const w = ui.cvs.screen.width;
+            const h = ui.cvs.screen.height;
+
+            c.fillStyle = "#000";
+            c.fillRect(0, 0, w, h);
+
+            // Calculate Gradient
+            const steps = 150; // Resolution
+            const midX = w / 2;
+            
+            // Total width in meters represented by canvas
+            const totalWidthM = (BASE_SCREEN_WIDTH_MM / 1000) / state.zoom;
+            const metersPerPx = totalWidthM / w;
+
+            const grd = c.createLinearGradient(0, 0, w, 0);
+
+            for(let i=0; i<=steps; i++) {
+                const pct = i/steps;
+                const px = pct * w;
+                const y = (px - midX) * metersPerPx;
+                const I = getIntensity(y);
+                
+                // Gamma and Alpha mapping
+                let alpha = Math.pow(I, 0.4); // Enhance low intensity visibility
+                if(alpha > 1) alpha = 1;
+                
+                grd.addColorStop(pct, `rgba(${state.color.match(/\d+/g).join(',')}, ${alpha})`);
+            }
+
+            c.fillStyle = grd;
+            c.fillRect(0, 0, w, h);
+        }
+
+        // --- Drawing: Graph ---
+        function drawGraph() {
+            const c = ctx.grp;
+            const w = ui.cvs.graph.width;
+            const h = ui.cvs.graph.height;
+
+            c.clearRect(0, 0, w, h);
+
+            // Grid
+            c.strokeStyle = "#334155";
+            c.lineWidth = 1;
+            c.beginPath();
+            c.moveTo(0, h-10); c.lineTo(w, h-10);
+            c.moveTo(w/2, 0); c.lineTo(w/2, h);
+            c.stroke();
+
+            const midX = w / 2;
+            const totalWidthM = (BASE_SCREEN_WIDTH_MM / 1000) / state.zoom;
+            const metersPerPx = totalWidthM / w;
+
+            // 1. Draw Envelope (Single Slit)
+            c.strokeStyle = "#64748b"; // Slate 500
+            c.setLineDash([4, 4]);
+            c.lineWidth = 1.5;
+            c.beginPath();
+            for(let px=0; px<=w; px+=4) {
+                const y = (px - midX) * metersPerPx;
+                const I_env = getEnvelope(y);
+                const plotY = (h-10) - (I_env * (h-30));
+                if(px===0) c.moveTo(px, plotY); else c.lineTo(px, plotY);
+            }
+            c.stroke();
+            c.setLineDash([]);
+
+            // 2. Draw Total Intensity (N Slit)
+            c.strokeStyle = state.color;
+            c.lineWidth = 2;
+            c.beginPath();
+            
+            // Higher resolution for sharp peaks
+            for(let px=0; px<=w; px++) {
+                const y = (px - midX) * metersPerPx;
+                const I = getIntensity(y);
+                const plotY = (h-10) - (I * (h-30));
+                if(px===0) c.moveTo(px, plotY); else c.lineTo(px, plotY);
+            }
+            c.stroke();
+
+            // Fill
+            c.lineTo(w, h-10);
+            c.lineTo(0, h-10);
+            c.fillStyle = state.color.replace('rgb', 'rgba').replace(')', ', 0.15)');
+            c.fill();
+        }
+
+        // --- Loop ---
+        function animate() {
+            state.time++;
+            drawSchematic();
+            drawScreen();
+            drawGraph();
+            requestAnimationFrame(animate);
+        }
+
+        function resize() {
+            Object.values(ui.cvs).forEach(canvas => {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+            });
+            updatePhysics();
+        }
+
+        function wavelengthToRGB(wl) {
+            let r, g, b;
+            if (wl >= 380 && wl < 440) { r = -1 * (wl - 440) / (440 - 380); g = 0; b = 1; }
+            else if (wl >= 440 && wl < 490) { r = 0; g = (wl - 440) / (490 - 440); b = 1; }
+            else if (wl >= 490 && wl < 510) { r = 0; g = 1; b = -1 * (wl - 510) / (510 - 490); }
+            else if (wl >= 510 && wl < 580) { r = (wl - 510) / (580 - 510); g = 1; b = 0; }
+            else if (wl >= 580 && wl < 645) { r = 1; g = -1 * (wl - 645) / (645 - 580); b = 0; }
+            else if (wl >= 645 && wl <= 780) { r = 1; g = 0; b = 0; }
+            else { r = 0; g = 0; b = 0; }
+            return `rgb(${Math.floor(r * 255)}, ${Math.floor(g * 255)}, ${Math.floor(b * 255)})`;
+        }
+
+        // --- Init ---
+        Object.values(ui.inputs).forEach(el => el.addEventListener('input', updatePhysics));
+        window.addEventListener('resize', resize);
+        
+        // Wait for layout
+        setTimeout(() => {
+            resize();
+            animate();
+        }, 100);
+
+    </script>
+</body>
+</html>
